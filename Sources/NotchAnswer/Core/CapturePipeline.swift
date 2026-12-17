@@ -29,36 +29,28 @@ final class CapturePipeline {
         generation &+= 1
     }
 
-    /// Opens Settings (set by the app delegate).
-    var onSetupNeeded: (@MainActor () -> Void)?
-
     func trigger() {
         cancel()
         let token = generation
 
         // Snapshot main-thread state at press time (no focus change happens:
         // the hot key never activates this app).
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let request = CaptureRequest(
             selfPID: ProcessInfo.processInfo.processIdentifier,
-            frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            fallbackDisplayID: Self.displayIDUnderMouse()
+            frontmostPID: frontPID,
+            fallbackDisplayID: Self.displayIDUnderMouse(),
+            focusedWindowID: SilentCaptureService.focusedWindowID(ofPID: frontPID)
         )
         // In-memory only: building the provider never touches the Keychain.
         let providerResult = Result { try settings.makeProvider() }
-        if case .failure(ProviderError.missingAPIKey) = providerResult {
-            if settings.hasAPIKey(for: settings.provider) {
-                // Stored but not loaded yet (e.g. launch prompt dismissed): load
-                // it in the background so the next press works.
-                let settings = settings
-                Task { await settings.loadAPIKeys() }
-            } else {
-                // Nothing stored: a new user. Show the `! KEY` badge, then open
-                // Settings so they can paste a key.
-                Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(900))
-                    self?.onSetupNeeded?()
-                }
-            }
+        // Stored but not loaded yet (e.g. launch prompt dismissed): load it in
+        // the background so the next press works. With no key at all the pill
+        // just shows `! KEY`: the hotkey never opens windows or takes focus.
+        if case .failure(ProviderError.missingAPIKey) = providerResult,
+           settings.hasAPIKey(for: settings.provider) {
+            let settings = settings
+            Task { await settings.loadAPIKeys() }
         }
         let providerName = settings.provider.rawValue
         let autoHide = settings.autoHideSeconds

@@ -9,11 +9,16 @@ public struct CaptureRequest: Sendable, Equatable {
     public let frontmostPID: pid_t?
     /// Display under the mouse, used when no frontmost window qualifies.
     public let fallbackDisplayID: CGDirectDisplayID?
+    /// The frontmost app's top (focused) window at press time, from the
+    /// window server's front-to-back order. `nil` falls back to the largest.
+    public let focusedWindowID: CGWindowID?
 
-    public init(selfPID: pid_t, frontmostPID: pid_t?, fallbackDisplayID: CGDirectDisplayID?) {
+    public init(selfPID: pid_t, frontmostPID: pid_t?, fallbackDisplayID: CGDirectDisplayID?,
+                focusedWindowID: CGWindowID? = nil) {
         self.selfPID = selfPID
         self.frontmostPID = frontmostPID
         self.fallbackDisplayID = fallbackDisplayID
+        self.focusedWindowID = focusedWindowID
     }
 }
 
@@ -120,19 +125,53 @@ public struct SilentCaptureService: Sendable {
         return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
     }
 
-    /// Largest normal-layer on-screen window of the frontmost app (never our own).
+    /// The frontmost app's focused window (never our own). ScreenCaptureKit's
+    /// window list has no guaranteed order, so the focused window is chosen by
+    /// ID from the window server's front-to-back list; the largest qualifying
+    /// window is only a fallback.
     static func targetWindow(in windows: [SCWindow], request: CaptureRequest) -> SCWindow? {
         guard let frontPID = request.frontmostPID, frontPID != request.selfPID else { return nil }
-        return windows
-            .filter { window in
-                guard let owner = window.owningApplication else { return false }
-                return owner.processID == frontPID
-                    && window.windowLayer == 0
-                    && window.isOnScreen
-                    && window.frame.width >= minimumWindowSide
-                    && window.frame.height >= minimumWindowSide
-            }
-            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+        let candidates = windows.filter { window in
+            guard let owner = window.owningApplication else { return false }
+            return owner.processID == frontPID
+                && window.windowLayer == 0
+                && window.isOnScreen
+                && window.frame.width >= minimumWindowSide
+                && window.frame.height >= minimumWindowSide
+        }
+        if let focusedID = request.focusedWindowID,
+           let focused = candidates.first(where: { $0.windowID == focusedID }) {
+            return focused
+        }
+        return candidates.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
+    /// Top normal window of `pid`, read at hotkey time. `CGWindowListCopyWindowInfo`
+    /// returns on-screen windows front to back, so the first match is the one
+    /// the user is looking at. Reads only IDs, owners, layers and bounds.
+    public static func focusedWindowID(ofPID pid: pid_t?) -> CGWindowID? {
+        guard let pid else { return nil }
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let infos = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        return frontWindowID(in: infos, pid: pid)
+    }
+
+    /// Pure picker over window-server info dictionaries (front-to-back order).
+    static func frontWindowID(in infos: [[String: Any]], pid: pid_t) -> CGWindowID? {
+        for info in infos {
+            guard (info[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) == pid,
+                  (info[kCGWindowLayer as String] as? Int) == 0,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
+                  bounds.width >= minimumWindowSide, bounds.height >= minimumWindowSide,
+                  let number = info[kCGWindowNumber as String] as? Int
+            else { continue }
+            return CGWindowID(number)
+        }
+        return nil
     }
 
     // MARK: Sizing

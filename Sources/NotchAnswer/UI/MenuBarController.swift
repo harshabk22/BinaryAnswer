@@ -63,8 +63,8 @@ final class MenuBarController: NSObject {
     /// Opens Settings as a regular window. Used for reopen (Finder/Spotlight)
     /// and first-run setup: a window, unlike the transient popover, stays put
     /// when the app wasn't already active, and it works even when the
-    /// menu-bar icon is hidden behind the notch. Never used by the hotkey/HUD
-    /// path except to open setup when no API key exists.
+    /// menu-bar icon is hidden behind the notch. Never called from the
+    /// hotkey/HUD path, which must not take focus.
     func showSettings() {
         if popover.isShown { popover.performClose(nil) }
         if settingsWindow == nil {

@@ -68,10 +68,12 @@ enum SelfTest {
     /// the Screen Recording check to NotchAnswer itself.
     @MainActor
     static func probeCapture(outputPath: String) {
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let request = CaptureRequest(
             selfPID: ProcessInfo.processInfo.processIdentifier,
-            frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            fallbackDisplayID: CGMainDisplayID()
+            frontmostPID: frontPID,
+            fallbackDisplayID: CGMainDisplayID(),
+            focusedWindowID: SilentCaptureService.focusedWindowID(ofPID: frontPID)
         )
         Task {
             let line = await probe(request)

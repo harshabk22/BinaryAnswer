@@ -60,7 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 quit: { NSApp.terminate(nil) }
             )
         )
-        pipeline.onSetupNeeded = { [weak self] in self?.menuBar.showSettings() }
         applyHotKey()
         Task.detached(priority: .utility) { await LocalOCRService.warmUp() }
         // Load API keys into memory once, off the main thread, so the hot key

@@ -47,6 +47,13 @@ struct OCRRoutingTests {
         #expect(OCRRouting.route(text: text, averageConfidence: 0.95) == .text)
     }
 
+    @Test func textOnlyModelsIgnoreVisualCues() {
+        let text = "Refer to the diagram below. Which label marks the mitochondria?"
+        #expect(OCRRouting.route(text: text, averageConfidence: 0.95, useVisualCues: false) == .text)
+        // Unreadable text still sends the picture.
+        #expect(OCRRouting.route(text: "x² + 1", averageConfidence: 0.99, useVisualCues: false) == .image)
+    }
+
     @Test func thresholdsAreInclusive() {
         let exactly25 = String(repeating: "a", count: 25)
         #expect(OCRRouting.route(text: exactly25, averageConfidence: 0.75) == .text)

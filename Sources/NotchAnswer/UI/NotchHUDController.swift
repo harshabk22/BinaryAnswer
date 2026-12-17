@@ -92,6 +92,7 @@ final class NotchHUDController {
     /// Settings → "Test HUD": one dot → two dots → a dummy answer (no capture/API).
     func runDemo() {
         demoTask?.cancel()
+        targetDisplayID = nil // demo follows the mouse, not the last capture
         show(.capturing, autoHideAfter: nil)
         demoTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))

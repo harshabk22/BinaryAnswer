@@ -53,6 +53,9 @@ final class CapturePipeline {
         // show as a pill code; Settings handles unlocking and permissions.
         let providerResult = Result { try settings.makeProvider() }
         let providerName = settings.provider.rawValue
+        // Local Ollama models are often text-only: send them a picture only
+        // when the text itself is unreadable, not for "see the diagram" cues.
+        let useVisualCues = settings.provider != .ollama
         let autoHide = settings.autoHideSeconds
 
         // One white dot: capturing.
@@ -64,7 +67,9 @@ final class CapturePipeline {
             let outcome: HUDState
             do {
                 let provider = try providerResult.get()
-                let payload = try await Self.capturePayload(using: capture, request: request) { [weak self] in
+                let payload = try await Self.capturePayload(
+                    using: capture, request: request, useVisualCues: useVisualCues
+                ) { [weak self] in
                     // Two white dots: captured, now reading + answering.
                     guard let self, token == self.generation else { return }
                     self.hud.show(.working, autoHideAfter: Self.workingTimeout)
@@ -99,6 +104,7 @@ final class CapturePipeline {
     private nonisolated static func capturePayload(
         using capture: SilentCaptureService,
         request: CaptureRequest,
+        useVisualCues: Bool,
         onCaptured: @escaping @MainActor @Sendable () -> Void
     ) async throws -> OCRPayload {
         let captureStarted = ContinuousClock.now
@@ -108,7 +114,7 @@ final class CapturePipeline {
         await onCaptured()
 
         let ocrStarted = ContinuousClock.now
-        let payload = try await LocalOCRService.makePayload(from: image)
+        let payload = try await LocalOCRService.makePayload(from: image, useVisualCues: useVisualCues)
         let route: String
         switch payload {
         case .textOnly: route = "text"

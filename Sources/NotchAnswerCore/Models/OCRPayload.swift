@@ -16,7 +16,9 @@ public enum OCRRouting {
 
     public enum Route: Sendable, Equatable { case text, image }
 
-    public static func route(text: String, averageConfidence: Double) -> Route {
+    /// - Parameter useVisualCues: `false` for text-only local models: they
+    ///   can't read pictures, so only unreadable text sends one.
+    public static func route(text: String, averageConfidence: Double, useVisualCues: Bool = true) -> Route {
         let meaningful = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard meaningful.count >= minimumCharacters, averageConfidence >= minimumConfidence else {
             return .image
@@ -25,14 +27,13 @@ public enum OCRRouting {
         // text, so text count alone would never pick the image for a question
         // about a diagram. Visual references send the picture (plus the OCR
         // text as a hint).
-        return mentionsVisual(meaningful) ? .image : .text
+        return useVisualCues && mentionsVisual(meaningful) ? .image : .text
     }
 
     /// Whole-word references to visual content ("paragraph" does not match "graph").
     public static func mentionsVisual(_ text: String) -> Bool {
-        text.contains(visualCue)
+        // Built per call (a literal; cheap) rather than shared across threads.
+        let visualCue = /(?i)\b(diagram|diagrams|figure|figures|fig\.|graph|graphs|chart|charts|image|images|picture|pictures|photo|photos|illustration|illustrated|shown|map|plot|plotted|circuit|drawing|sketch)\b/
+        return text.contains(visualCue)
     }
-
-    nonisolated(unsafe) private static let visualCue =
-        /(?i)\b(diagram|diagrams|figure|figures|fig\.|graph|graphs|chart|charts|image|images|picture|pictures|photo|photos|illustration|illustrated|shown|map|plot|plotted|circuit|drawing|sketch)\b/
 }

@@ -30,6 +30,14 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private var outsideClickMonitor: Any?
     private var localEventMonitor: Any?
     private var idleTask: Task<Void, Never>?
+    /// A Picker/NSMenu from the popover is open (it extends outside the
+    /// popover, so the pointer check alone would close it mid-selection).
+    private var menuIsOpen = false
+    /// When the outside-click monitor last closed the popover. On macOS 27 a
+    /// click on our own status item can arrive as an "outside" click first;
+    /// the icon's action right after must not reopen what it just closed.
+    private var lastOutsideClose: ContinuousClock.Instant?
+    static let reopenGuard: Duration = .milliseconds(350)
     private let makeContent: () -> NSViewController
     /// Used when the menu-bar icon is hidden (e.g. behind the notch on a full
     /// menu bar), so Settings is always reachable.
@@ -69,6 +77,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown {
             popover.performClose(sender)
+            return
+        }
+        if let closed = lastOutsideClose, ContinuousClock.now - closed < Self.reopenGuard {
+            // This click already closed the popover via the outside-click path.
+            lastOutsideClose = nil
             return
         }
         showPopover(from: sender)
@@ -142,7 +155,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closePopover() }
+            MainActor.assumeIsolated {
+                guard let self, self.popover.isShown else { return }
+                self.lastOutsideClose = .now
+                self.closePopover()
+            }
         }
         // Our own events: Esc closes; any interaction restarts the idle timer.
         localEventMonitor = NSEvent.addLocalMonitorForEvents(
@@ -160,11 +177,24 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             }
             return consumed ? nil : event
         }
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(appResignedActive),
-            name: NSApplication.didResignActiveNotification, object: nil
-        )
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(appResignedActive),
+                           name: NSApplication.didResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(menuBeganTracking),
+                           name: NSMenu.didBeginTrackingNotification, object: nil)
+        center.addObserver(self, selector: #selector(menuEndedTracking),
+                           name: NSMenu.didEndTrackingNotification, object: nil)
+        menuIsOpen = false
         noteInteraction()
+    }
+
+    @objc private func menuBeganTracking() {
+        menuIsOpen = true
+    }
+
+    @objc private func menuEndedTracking() {
+        menuIsOpen = false
+        noteInteraction() // fresh 4 s after the menu closes
     }
 
     private func stopDismissWatch() {
@@ -174,9 +204,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         if let monitor = localEventMonitor { NSEvent.removeMonitor(monitor) }
         outsideClickMonitor = nil
         localEventMonitor = nil
-        NotificationCenter.default.removeObserver(
-            self, name: NSApplication.didResignActiveNotification, object: nil
-        )
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+        center.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil)
+        center.removeObserver(self, name: NSMenu.didEndTrackingNotification, object: nil)
+        menuIsOpen = false
     }
 
     /// Restarts the 4 s countdown and updates the hover opacity.
@@ -188,8 +220,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                 try? await Task.sleep(for: Self.idleDismissDelay)
                 guard !Task.isCancelled, let self else { return }
                 self.updateHoverAlpha()
-                // Never vanish under the pointer; check again later.
-                if self.pointerIsOverPopover { continue }
+                // Never vanish under the pointer or with a menu open.
+                if self.pointerIsOverPopover || self.menuIsOpen { continue }
                 self.closePopover()
                 return
             }
@@ -212,6 +244,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func appResignedActive() {
+        guard !menuIsOpen else { return }
         closePopover()
     }
 

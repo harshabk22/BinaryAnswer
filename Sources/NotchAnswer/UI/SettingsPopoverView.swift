@@ -136,6 +136,11 @@ struct SettingsPopoverView: View {
 
             if settings.provider.usesAPIKey {
                 apiKeyRow
+            } else {
+                Text("Diagram questions need a vision model (e.g. gemma3:4b).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

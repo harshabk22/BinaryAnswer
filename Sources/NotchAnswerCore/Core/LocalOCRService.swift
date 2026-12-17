@@ -23,11 +23,12 @@ public enum LocalOCRService {
 
     /// OCR + routing. The caller should drop its `CGImage` reference once this returns.
     @concurrent
-    public static func makePayload(from image: CGImage) async throws -> OCRPayload {
+    public static func makePayload(from image: CGImage, useVisualCues: Bool = true) async throws -> OCRPayload {
         let ocr = try await recognizeText(in: image)
         try Task.checkCancellation()
         let text = String(ocr.text.prefix(maxPromptCharacters))
-        let route = OCRRouting.route(text: text, averageConfidence: ocr.averageConfidence)
+        let route = OCRRouting.route(text: text, averageConfidence: ocr.averageConfidence,
+                                     useVisualCues: useVisualCues)
         log.debug("OCR chars=\(text.count, privacy: .public) conf=\(ocr.averageConfidence, privacy: .public) route=\(String(describing: route), privacy: .public)")
         switch route {
         case .text:

@@ -18,8 +18,13 @@ public enum AnswerPrompt {
     public static let system = """
     You extract the single best final answer to the question shown. \
     Reply ONLY as JSON matching {"answer": string, "confidence": "high"|"medium"|"low"}. \
-    Keep 'answer' ultra-short: 'TRUE', 'FALSE', 'YES', 'NO', a single choice letter ('A', 'B', 'C', 'D'), \
-    or at most 3 words. If the options are labelled with letters, answer with the letter only. \
+    The answer must be a short label, never the option's text: \
+    True/False questions -> 'TRUE' or 'FALSE'. Yes/No questions -> 'YES' or 'NO'. \
+    Multiple choice -> the option's letter only ('A', 'B', 'C', 'D', ...). If the options have no \
+    letters, letter them yourself by position: the first option is 'A', the second 'B', and so on, \
+    reading top to bottom, then left to right. If the options are numbered, answer with the number. \
+    If more than one option is correct, join the letters with commas, e.g. 'A,C'. \
+    Only when there are no options at all, answer in at most 3 words. \
     No explanation.
     """
 
@@ -42,7 +47,7 @@ public enum AnswerPrompt {
             "properties": [
                 "answer": [
                     "type": "string",
-                    "description": "TRUE, FALSE, YES, NO, a single choice letter, or at most 3 words.",
+                    "description": "TRUE, FALSE, YES, NO, an option letter by position (A = first option), letters joined by commas, an option number, or at most 3 words when there are no options. Never the option text.",
                 ],
                 "confidence": [
                     "type": "string",

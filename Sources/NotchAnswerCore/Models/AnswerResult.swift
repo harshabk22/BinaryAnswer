@@ -88,9 +88,21 @@ public struct AnswerResult: Sendable, Equatable {
         if let letter = text.wholeMatch(of: /^\(?([A-Ha-h])[\)\.:]?$/) {
             return String(letter.1).uppercased()
         }
-        // "B) Paris" / "(C) 42" -> keep letter only (the badge is the choice).
-        if let letter = text.firstMatch(of: /^\(?([A-Ha-h])\)\s+\S/) {
+        // "B) Paris" / "(C) 42" / "B. Paris" / "B: Paris" -> keep the letter only
+        // (the pill shows the choice, never the option's long text).
+        if let letter = text.firstMatch(of: /^\(?([A-Ha-h])[\)\.:]\s+\S/) {
             return String(letter.1).uppercased()
+        }
+        // Several correct options: "A, C" / "a and c" / "A & C" -> "A,C".
+        if let multi = text.wholeMatch(of: /^(?i)\(?[A-H]\)?((\s*(,|&|and)\s*)\(?[A-H]\)?)+$/) {
+            let letters = String(multi.0).uppercased()
+                .replacing(/AND|&|,|\(|\)/, with: " ")
+                .split(whereSeparator: \.isWhitespace)
+            return letters.joined(separator: ",")
+        }
+        // Numbered options: "(2)" / "2)" / "2." -> "2".
+        if let number = text.wholeMatch(of: /^\(?(\d{1,2})[\)\.]?$/) {
+            return String(number.1)
         }
 
         // Trailing sentence punctuation.

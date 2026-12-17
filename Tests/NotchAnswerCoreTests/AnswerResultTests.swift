@@ -66,4 +66,27 @@ struct AnswerResultTests {
     func normalisesBadgeText(input: String, expected: String) {
         #expect(AnswerResult.normalize(input) == expected)
     }
+
+    /// Long options must reduce to a short label so the pill never truncates.
+    @Test(arguments: [
+        ("B. The mitochondria is the powerhouse of the cell", "B"),
+        ("C: Because the treaty was signed after the war ended", "C"),
+        ("(d) None of the above", "D"),
+        ("Option A", "A"),
+        ("A, C", "A,C"),
+        ("a and c", "A,C"),
+        ("B & D", "B,D"),
+        ("(3)", "3"),
+        ("2.", "2"),
+        ("Paris", "Paris"),
+        ("Bach", "Bach"),
+    ])
+    func reducesOptionAnswersToLabels(input: String, expected: String) {
+        #expect(AnswerResult.normalize(input) == expected)
+    }
+
+    @Test func promptAsksForPositionalLetters() {
+        #expect(AnswerPrompt.system.contains("letter them yourself by position"))
+        #expect(AnswerPrompt.system.contains("never the option's text"))
+    }
 }

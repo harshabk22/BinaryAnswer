@@ -9,6 +9,14 @@ enum SelfTest {
     private static let cases: [(name: String, text: String, size: CGSize)] = [
         ("text", "Is the Pacific Ocean the largest ocean on Earth? True or False", CGSize(width: 1400, height: 140)),
         ("image", "7 x 6 = ?", CGSize(width: 600, height: 200)),
+        // Long, unlettered options: the answer must be the position letter (C).
+        ("options", """
+        Which planet is known as the Red Planet?
+        The largest gas giant in our solar system, famous for its Great Red Spot
+        The planet closest to the Sun, with extreme temperature swings
+        The fourth planet from the Sun, whose surface is rich in iron oxide
+        The ringed planet that is the sixth from the Sun
+        """, CGSize(width: 1700, height: 420)),
     ]
 
     @MainActor
@@ -102,12 +110,16 @@ enum SelfTest {
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(origin: .zero, size: size))
         let font = CTFontCreateWithName("Helvetica" as CFString, 44, nil)
-        let attributed = NSAttributedString(string: text, attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1),
-        ])
-        context.textPosition = CGPoint(x: 30, y: size.height / 2 - 14)
-        CTLineDraw(CTLineCreateWithAttributedString(attributed), context)
+        let lines = text.split(separator: "\n")
+        for (index, line) in lines.enumerated() {
+            let attributed = NSAttributedString(string: String(line), attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1),
+            ])
+            let y = lines.count == 1 ? size.height / 2 - 14 : size.height - 60 - CGFloat(index) * 72
+            context.textPosition = CGPoint(x: 30, y: y)
+            CTLineDraw(CTLineCreateWithAttributedString(attributed), context)
+        }
         return context.makeImage()
     }
 }

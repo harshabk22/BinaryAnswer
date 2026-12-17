@@ -112,9 +112,19 @@ final class NotchHUDController {
     }
 
     /// Anchors beside the camera on notched displays, top-center otherwise.
+    /// Display of the captured window, set per hotkey press. `nil` means the
+    /// screen under the mouse.
+    var targetDisplayID: CGDirectDisplayID?
+
     private func reposition() {
         let mouse = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
+        let target = targetDisplayID.flatMap { id in
+            NSScreen.screens.first {
+                ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id
+            }
+        }
+        guard let screen = target
+                ?? NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
                 ?? NSScreen.main
                 ?? NSScreen.screens.first else { return }
         let layout = NotchGeometry.layout(

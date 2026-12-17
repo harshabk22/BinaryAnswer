@@ -146,20 +146,34 @@ public struct SilentCaptureService: Sendable {
         return candidates.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
-    /// Top normal window of `pid`, read at hotkey time. `CGWindowListCopyWindowInfo`
-    /// returns on-screen windows front to back, so the first match is the one
-    /// the user is looking at. Reads only IDs, owners, layers and bounds.
-    public static func focusedWindowID(ofPID pid: pid_t?) -> CGWindowID? {
+    /// A window picked at hotkey time: its ID and bounds in global display
+    /// coordinates (top-left origin, as the window server reports them).
+    public struct FocusedWindow: Sendable, Equatable {
+        public let id: CGWindowID
+        public let bounds: CGRect
+    }
+
+    /// Below this, a window is treated as a bubble or popup (Chrome's
+    /// translate/autofill bubbles, extension popups), not the page.
+    static let pageWindowMinimum = CGSize(width: 320, height: 200)
+
+    /// The window the user is looking at, read at hotkey time.
+    /// `CGWindowListCopyWindowInfo` returns on-screen windows front to back.
+    /// Reads only IDs, owners, layers, alpha and bounds.
+    public static func focusedWindow(ofPID pid: pid_t?) -> FocusedWindow? {
         guard let pid else { return nil }
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let infos = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
             return nil
         }
-        return frontWindowID(in: infos, pid: pid)
+        return frontWindow(in: infos, pid: pid)
     }
 
-    /// Pure picker over window-server info dictionaries (front-to-back order).
-    static func frontWindowID(in infos: [[String: Any]], pid: pid_t) -> CGWindowID? {
+    /// Pure picker over window-server info (front-to-back order): the front
+    /// page-sized window of `pid`; only if it has none, its front window of at
+    /// least `minimumWindowSide`.
+    static func frontWindow(in infos: [[String: Any]], pid: pid_t) -> FocusedWindow? {
+        var firstSmall: FocusedWindow?
         for info in infos {
             guard (info[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) == pid,
                   (info[kCGWindowLayer as String] as? Int) == 0,
@@ -169,9 +183,22 @@ public struct SilentCaptureService: Sendable {
                   bounds.width >= minimumWindowSide, bounds.height >= minimumWindowSide,
                   let number = info[kCGWindowNumber as String] as? Int
             else { continue }
-            return CGWindowID(number)
+            let window = FocusedWindow(id: CGWindowID(number), bounds: bounds)
+            if bounds.width >= pageWindowMinimum.width && bounds.height >= pageWindowMinimum.height {
+                return window
+            }
+            if firstSmall == nil { firstSmall = window }
         }
-        return nil
+        return firstSmall
+    }
+
+    /// The display holding the centre of `bounds` (global, top-left origin).
+    public static func displayID(containing bounds: CGRect) -> CGDirectDisplayID? {
+        var display: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        guard CGGetDisplaysWithPoint(centre, 1, &display, &count) == .success, count > 0 else { return nil }
+        return display
     }
 
     // MARK: Sizing

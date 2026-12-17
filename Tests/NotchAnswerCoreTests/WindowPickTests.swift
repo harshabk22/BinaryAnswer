@@ -25,7 +25,7 @@ struct WindowPickTests {
             info(id: 11, pid: 42, width: 800, height: 600),             // focused Chrome window
             info(id: 12, pid: 42, width: 2400, height: 1500),           // larger window behind
         ]
-        #expect(SilentCaptureService.frontWindowID(in: infos, pid: 42) == 11)
+        #expect(SilentCaptureService.frontWindow(in: infos, pid: 42)?.id == 11)
     }
 
     @Test func skipsOtherAppsTinyAndInvisibleWindows() {
@@ -35,11 +35,30 @@ struct WindowPickTests {
             info(id: 3, pid: 42, alpha: 0, width: 900, height: 700),     // fully transparent
             info(id: 4, pid: 42, width: 900, height: 700),
         ]
-        #expect(SilentCaptureService.frontWindowID(in: infos, pid: 42) == 4)
+        #expect(SilentCaptureService.frontWindow(in: infos, pid: 42)?.id == 4)
     }
 
     @Test func noWindowForPIDGivesNil() {
         let infos = [info(id: 1, pid: 7, width: 1000, height: 800)]
-        #expect(SilentCaptureService.frontWindowID(in: infos, pid: 42) == nil)
+        #expect(SilentCaptureService.frontWindow(in: infos, pid: 42) == nil)
+    }
+
+    @Test func bubbleInFrontOfPageIsSkipped() {
+        // Chrome translate bubble (158x156) in front of the page window.
+        let infos = [
+            info(id: 21, pid: 42, width: 158, height: 156),
+            info(id: 22, pid: 42, width: 1400, height: 900),
+        ]
+        #expect(SilentCaptureService.frontWindow(in: infos, pid: 42)?.id == 22)
+    }
+
+    @Test func onlySmallWindowStillCaptured() {
+        let infos = [info(id: 31, pid: 42, width: 300, height: 180)]
+        #expect(SilentCaptureService.frontWindow(in: infos, pid: 42)?.id == 31)
+    }
+
+    @Test func boundsComeThroughForDisplayPlacement() {
+        let infos = [info(id: 41, pid: 42, width: 1000, height: 700)]
+        #expect(SilentCaptureService.frontWindow(in: infos, pid: 42)?.bounds.size == CGSize(width: 1000, height: 700))
     }
 }

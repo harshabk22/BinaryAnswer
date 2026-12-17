@@ -113,6 +113,22 @@ the pulse → `TRUE` cycle with no capture and no API call.
 
 Model IDs and endpoints can be edited in the popover.
 
+## Behaviour notes
+
+- **The hotkey never interrupts.** It shows no system dialog and no window,
+  and it never takes focus. A locked key shows `! KEY` and missing permission
+  shows `! REC`; Settings handles unlocking and permissions.
+- **Window choice:** the front page-sized window (≥ 320×200) of the app you're
+  using, from the window server's front-to-back order. This skips Chrome's
+  translate/autofill bubbles and extension popups. The pill appears on that
+  window's display.
+- **Routing:** text-first. A picture is sent (with the OCR text as a hint) when
+  the text is short or unclear, or when the question refers to visual content
+  (diagram, figure, graph, chart, image, map, plot, circuit, "shown").
+- **Settings popover:** closes on an outside click, on Esc, or after 4 s idle,
+  never while the pointer is over it. It shows the last answer (memory only).
+- The pulsing dots hold still when Reduce Motion is on.
+
 ## Badge meanings
 
 - Pulsing dot: working.

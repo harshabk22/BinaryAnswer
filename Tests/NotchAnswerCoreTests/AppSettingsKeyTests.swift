@@ -66,4 +66,14 @@ struct AppSettingsKeyTests {
         try keychain.save("v", account: "a")
         #expect(keychain.contains(account: "a"))
     }
+
+    @Test func lastAnswerIsMemoryOnly() {
+        let (settings, keychain, defaults, suite) = makeSettings()
+        defer { cleanUp(keychain, defaults, suite) }
+        settings.lastAnswer = LastAnswer(text: "B", confidence: .high)
+        #expect(settings.lastAnswer?.text == "B")
+        let relaunched = AppSettings(defaults: defaults, keychain: keychain)
+        #expect(relaunched.lastAnswer == nil)
+        #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)" == "B" })
+    }
 }

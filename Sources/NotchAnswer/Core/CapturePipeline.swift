@@ -36,26 +36,27 @@ final class CapturePipeline {
         // Snapshot main-thread state at press time (no focus change happens:
         // the hot key never activates this app).
         let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let focused = SilentCaptureService.focusedWindow(ofPID: frontPID)
+        // The pill and any display fallback follow the captured window's
+        // display, not wherever the mouse happens to be.
+        let displayID = focused.flatMap { SilentCaptureService.displayID(containing: $0.bounds) }
+            ?? Self.displayIDUnderMouse()
         let request = CaptureRequest(
             selfPID: ProcessInfo.processInfo.processIdentifier,
             frontmostPID: frontPID,
-            fallbackDisplayID: Self.displayIDUnderMouse(),
-            focusedWindowID: SilentCaptureService.focusedWindowID(ofPID: frontPID)
+            fallbackDisplayID: displayID,
+            focusedWindowID: focused?.id
         )
         // In-memory only: building the provider never touches the Keychain.
+        // The hotkey path is strictly non-interactive: it never shows a system
+        // dialog (Keychain unlock, permission prompt) or a window. Problems
+        // show as a pill code; Settings handles unlocking and permissions.
         let providerResult = Result { try settings.makeProvider() }
-        // Stored but not loaded yet (e.g. launch prompt dismissed): load it in
-        // the background so the next press works. With no key at all the pill
-        // just shows `! KEY`: the hotkey never opens windows or takes focus.
-        if case .failure(ProviderError.missingAPIKey) = providerResult,
-           settings.hasAPIKey(for: settings.provider) {
-            let settings = settings
-            Task { await settings.loadAPIKeys() }
-        }
         let providerName = settings.provider.rawValue
         let autoHide = settings.autoHideSeconds
 
         // One white dot: capturing.
+        hud.targetDisplayID = displayID
         hud.show(.capturing, autoHideAfter: Self.workingTimeout)
 
         currentTask = Task { [weak self, capture] in
@@ -77,12 +78,12 @@ final class CapturePipeline {
             } catch {
                 if Task.isCancelled || Self.isCancellation(error) { return }
                 Self.log.error("pipeline failed provider=\(providerName, privacy: .public): \(String(describing: error), privacy: .public)")
-                if case CaptureError.permissionDenied = error {
-                    SilentCaptureService.requestPermission()
-                }
                 outcome = .error(Self.shortCode(for: error))
             }
             guard let self, token == self.generation else { return }
+            if case .answer(let text, let confidence) = outcome {
+                self.settings.lastAnswer = LastAnswer(text: text, confidence: confidence)
+            }
             switch outcome {
             case .error:
                 self.hud.show(outcome, autoHideAfter: Self.errorDisplaySeconds)

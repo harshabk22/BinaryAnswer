@@ -83,7 +83,18 @@ private struct Dot: View {
 
 /// Two white dots breathing in alternation while OCR + the model run.
 private struct WorkingDots: View {
+    /// System "Reduce motion": two steady dots instead of pulsing ones.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
+        if reduceMotion {
+            HStack(spacing: 4) { Dot(); Dot() }
+        } else {
+            pulsing
+        }
+    }
+
+    private var pulsing: some View {
         HStack(spacing: 4) {
             Dot()
                 .phaseAnimator([true, false]) { dot, bright in

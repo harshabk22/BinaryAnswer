@@ -52,7 +52,7 @@ struct SettingsPopoverView: View {
     let actions: SettingsActions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             header
             Divider()
             providerSection
@@ -62,8 +62,11 @@ struct SettingsPopoverView: View {
             permissionRow
             footer
         }
-        .padding(14)
-        .frame(width: 330)
+        // Compact, menu-bar-extra density: small system controls throughout.
+        .controlSize(.small)
+        .font(.callout)
+        .padding(10)
+        .frame(width: 272)
         .onChange(of: settings.isActive) { actions.applyHotKey() }
         .onChange(of: settings.hotKey) { actions.applyHotKey() }
         .onChange(of: settings.provider) {
@@ -90,10 +93,17 @@ struct SettingsPopoverView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("NotchAnswer").font(.headline)
+                Text("NotchAnswer").font(.callout.weight(.semibold))
                 Text(settings.isActive ? "Press \(settings.hotKey.displayName) to answer" : "Paused")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let last = settings.lastAnswer {
+                    Text("Last answer: \(last.text) · \(last.date.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .help("Kept in memory only; cleared when NotchAnswer quits")
+                }
             }
             Spacer()
             Toggle("Active", isOn: $settings.isActive)
@@ -113,7 +123,7 @@ struct SettingsPopoverView: View {
             LabeledContent("Model") {
                 TextField("Model ID", text: $settings.currentModel)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(.body, design: .monospaced))
+                    .font(.system(.caption, design: .monospaced))
             }
 
             if settings.provider.hasEditableEndpoint {
@@ -205,13 +215,13 @@ struct SettingsPopoverView: View {
                 switch state.hasScreenAccess {
                 case .some(true):
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green)
-                    Text("Screen Recording allowed").font(.callout)
+                    Text("Screen Recording allowed")
                 case .some(false):
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orange)
-                    Text("Screen Recording needed").font(.callout)
+                    Text("Screen Recording needed")
                 case .none:
                     ProgressView().controlSize(.small)
-                    Text("Checking Screen Recording…").font(.callout)
+                    Text("Checking Screen Recording…")
                 }
                 Spacer()
                 if state.hasScreenAccess == false {
@@ -234,8 +244,9 @@ struct SettingsPopoverView: View {
         HStack {
             Button("Test HUD") { actions.testHUD() }
             Spacer()
-            Button("Quit NotchAnswer") { actions.quit() }
+            Button("Quit") { actions.quit() }
                 .keyboardShortcut("q")
+                .help("Quit NotchAnswer")
         }
     }
 

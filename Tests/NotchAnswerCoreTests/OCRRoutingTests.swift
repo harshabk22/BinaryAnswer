@@ -25,6 +25,28 @@ struct OCRRoutingTests {
         #expect(OCRRouting.route(text: "   \n ", averageConfidence: 1) == .image)
     }
 
+    /// Browser chrome always gives enough clean text; a question about a
+    /// diagram must still get the picture.
+    @Test(arguments: [
+        "Google Chrome  Quiz 4  Which resistor in the circuit carries the most current?",
+        "Refer to the diagram below. Which label marks the mitochondria?",
+        "Based on the graph, in which year were sales highest?",
+        "What does Fig. 3 show about the reaction rate?",
+        "Look at the IMAGE and pick the matching option",
+    ])
+    func visualReferencesRouteToImage(text: String) {
+        #expect(OCRRouting.route(text: text, averageConfidence: 0.95) == .image)
+    }
+
+    @Test(arguments: [
+        "Read the paragraph and choose the best title for it",
+        "Which treaty ended the war? Select one option below",
+        "Is the Pacific Ocean the largest ocean on Earth? True or False",
+    ])
+    func plainTextQuestionsStayText(text: String) {
+        #expect(OCRRouting.route(text: text, averageConfidence: 0.95) == .text)
+    }
+
     @Test func thresholdsAreInclusive() {
         let exactly25 = String(repeating: "a", count: 25)
         #expect(OCRRouting.route(text: exactly25, averageConfidence: 0.75) == .text)

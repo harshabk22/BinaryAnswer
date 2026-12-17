@@ -13,10 +13,23 @@ struct SettingsActions {
 }
 
 /// Status-bar icon + settings popover.
+///
+/// The popover dismisses itself like a system menu: a click anywhere outside
+/// it, Esc, or 4 s without interaction while the pointer is elsewhere. It
+/// never closes while the pointer is over it or you are typing. (A
+/// `.transient` popover alone only closes when the app resigns active, which
+/// never happens if macOS declined the activation request.)
 @MainActor
-final class MenuBarController: NSObject {
+final class MenuBarController: NSObject, NSPopoverDelegate {
+    static let idleDismissDelay: Duration = .seconds(4)
+    /// Resting opacity of the popover; full opacity while the pointer is on it.
+    static let restingAlpha: CGFloat = 0.88
+
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
+    private var outsideClickMonitor: Any?
+    private var localEventMonitor: Any?
+    private var idleTask: Task<Void, Never>?
     private let makeContent: () -> NSViewController
     /// Used when the menu-bar icon is hidden (e.g. behind the notch on a full
     /// menu bar), so Settings is always reachable.
@@ -35,6 +48,7 @@ final class MenuBarController: NSObject {
         popover.behavior = .transient
         popover.animates = true
         popover.contentViewController = makeContent()
+        popover.delegate = self
 
         if let button = statusItem.button {
             button.target = self
@@ -78,6 +92,24 @@ final class MenuBarController: NSObject {
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
         settingsWindow?.orderFrontRegardless()
+        installWindowEscMonitor()
+    }
+
+    private var windowEscMonitor: Any?
+
+    /// Esc closes the Settings window (it stays open otherwise: first-run
+    /// setup may involve fetching a key from a browser).
+    private func installWindowEscMonitor() {
+        guard windowEscMonitor == nil else { return }
+        windowEscMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let isEsc = event.keyCode == 53
+            let consumed = MainActor.assumeIsolated { () -> Bool in
+                guard isEsc, let window = self?.settingsWindow, window.isKeyWindow else { return false }
+                window.performClose(nil)
+                return true
+            }
+            return consumed ? nil : event
+        }
     }
 
     private func showPopover(from button: NSStatusBarButton) {
@@ -85,7 +117,116 @@ final class MenuBarController: NSObject {
         // activating here is intended (text fields need key focus).
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        if let window = popover.contentViewController?.view.window {
+            window.acceptsMouseMovedEvents = true
+            window.alphaValue = Self.restingAlpha
+            window.makeKey()
+        }
+    }
+
+    // MARK: Auto-dismiss
+
+    func popoverDidShow(_ notification: Notification) {
+        startDismissWatch()
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        stopDismissWatch()
+    }
+
+    private func startDismissWatch() {
+        stopDismissWatch()
+        // Passive observation of clicks in other apps, only while the popover
+        // is open (no Accessibility permission, no event tap, events are not
+        // altered or consumed).
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closePopover() }
+        }
+        // Our own events: Esc closes; any interaction restarts the idle timer.
+        localEventMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.keyDown, .mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel, .leftMouseDragged]
+        ) { [weak self] event in
+            let isEsc = event.type == .keyDown && event.keyCode == 53
+            let consumed = MainActor.assumeIsolated { () -> Bool in
+                guard let self else { return false }
+                if isEsc {
+                    self.closeAnySettings()
+                    return true
+                }
+                self.noteInteraction()
+                return false
+            }
+            return consumed ? nil : event
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appResignedActive),
+            name: NSApplication.didResignActiveNotification, object: nil
+        )
+        noteInteraction()
+    }
+
+    private func stopDismissWatch() {
+        idleTask?.cancel()
+        idleTask = nil
+        if let monitor = outsideClickMonitor { NSEvent.removeMonitor(monitor) }
+        if let monitor = localEventMonitor { NSEvent.removeMonitor(monitor) }
+        outsideClickMonitor = nil
+        localEventMonitor = nil
+        NotificationCenter.default.removeObserver(
+            self, name: NSApplication.didResignActiveNotification, object: nil
+        )
+    }
+
+    /// Restarts the 4 s countdown and updates the hover opacity.
+    private func noteInteraction() {
+        updateHoverAlpha()
+        idleTask?.cancel()
+        idleTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.idleDismissDelay)
+                guard !Task.isCancelled, let self else { return }
+                self.updateHoverAlpha()
+                // Never vanish under the pointer; check again later.
+                if self.pointerIsOverPopover { continue }
+                self.closePopover()
+                return
+            }
+        }
+    }
+
+    private var pointerIsOverPopover: Bool {
+        guard let frame = popover.contentViewController?.view.window?.frame else { return false }
+        return frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation)
+    }
+
+    private func updateHoverAlpha() {
+        guard let window = popover.contentViewController?.view.window else { return }
+        let target = pointerIsOverPopover ? 1.0 : Self.restingAlpha
+        guard window.alphaValue != target else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            window.animator().alphaValue = target
+        }
+    }
+
+    @objc private func appResignedActive() {
+        closePopover()
+    }
+
+    private func closePopover() {
+        guard popover.isShown else { return }
+        popover.performClose(nil)
+    }
+
+    /// Esc: close the popover, or the Settings window if that is in front.
+    private func closeAnySettings() {
+        if popover.isShown {
+            closePopover()
+        } else if let window = settingsWindow, window.isKeyWindow {
+            window.performClose(nil)
+        }
     }
 
 }

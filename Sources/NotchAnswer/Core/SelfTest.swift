@@ -73,7 +73,7 @@ enum SelfTest {
             selfPID: ProcessInfo.processInfo.processIdentifier,
             frontmostPID: frontPID,
             fallbackDisplayID: CGMainDisplayID(),
-            focusedWindowID: SilentCaptureService.focusedWindowID(ofPID: frontPID)
+            focusedWindowID: SilentCaptureService.focusedWindow(ofPID: frontPID)?.id
         )
         Task {
             let line = await probe(request)

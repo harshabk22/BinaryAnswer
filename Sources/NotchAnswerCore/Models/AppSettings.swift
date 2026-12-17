@@ -32,6 +32,19 @@ public enum ProviderKind: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// An answer kept in memory for the Settings "Last answer" line.
+public struct LastAnswer: Sendable, Equatable {
+    public let text: String
+    public let confidence: AnswerConfidence
+    public let date: Date
+
+    public init(text: String, confidence: AnswerConfidence, date: Date = .now) {
+        self.text = text
+        self.confidence = confidence
+        self.date = date
+    }
+}
+
 /// User preferences (UserDefaults) + API keys (Keychain).
 @MainActor
 @Observable
@@ -65,6 +78,10 @@ public final class AppSettings {
 
     /// Bumped whenever a key is saved/removed so views refresh their status.
     public private(set) var keyRevision = 0
+
+    /// The most recent answer, shown in Settings so a missed pill doesn't
+    /// need another (paid) request. Memory only: never written to disk.
+    public var lastAnswer: LastAnswer?
 
     public init(defaults: UserDefaults = .standard,
                 keychain: KeychainStore = KeychainStore(service: "com.notchanswer.NotchAnswer")) {

@@ -138,6 +138,7 @@ Model IDs and endpoints can be edited in the popover.
   - `KEY`: API key missing or rejected
   - `RATE`: provider rate-limited the request
   - `NET`: network error
+  - `TIME`: no answer within 25 s (the request is cancelled; press again)
   - `API` / `SRV`: provider returned an error
   - `???`: reply couldn't be parsed
   - `URL`: endpoint is invalid

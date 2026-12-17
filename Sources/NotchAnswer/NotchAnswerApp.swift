@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } else {
             hotKeys.disable()
-            pipeline.cancel()
+            pipeline.cancel(hideHUD: true)
         }
         menuBar.refreshIcon(active: settings.isActive && hotKeys.isEnabled)
     }

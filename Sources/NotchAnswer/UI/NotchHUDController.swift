@@ -57,7 +57,18 @@ final class NotchHUDController {
 
     // MARK: Public API
 
+    /// Real states (pipeline, errors) always replace a running Test HUD demo.
     func show(_ state: HUDState, autoHideAfter seconds: TimeInterval?) {
+        stopDemo()
+        present(state, autoHideAfter: seconds)
+    }
+
+    private func stopDemo() {
+        demoTask?.cancel()
+        demoTask = nil
+    }
+
+    private func present(_ state: HUDState, autoHideAfter seconds: TimeInterval?) {
         hideTask?.cancel()
         reposition()
         if !isVisible {
@@ -77,6 +88,7 @@ final class NotchHUDController {
     }
 
     func hide() {
+        stopDemo()
         hideTask?.cancel()
         withAnimation(.easeOut(duration: 0.22)) {
             model.state = .idle
@@ -93,14 +105,14 @@ final class NotchHUDController {
     func runDemo() {
         demoTask?.cancel()
         targetDisplayID = nil // demo follows the mouse, not the last capture
-        show(.capturing, autoHideAfter: nil)
+        present(.capturing, autoHideAfter: nil)
         demoTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
-            self?.show(.working, autoHideAfter: nil)
+            self?.present(.working, autoHideAfter: nil)
             try? await Task.sleep(for: .milliseconds(1_200))
             guard !Task.isCancelled else { return }
-            self?.show(.answer("TRUE", .high), autoHideAfter: 4)
+            self?.present(.answer("TRUE", .high), autoHideAfter: 4)
         }
     }
 

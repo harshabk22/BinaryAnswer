@@ -143,6 +143,9 @@ public final class AppSettings {
 
     @ObservationIgnored private var keyCache: [ProviderKind: String] = [:]
     @ObservationIgnored private var isLoadingKeys = false
+    /// Per-provider count of user saves/removes, so an in-flight load can tell
+    /// which providers changed while it was reading.
+    @ObservationIgnored private var keyWrites: [ProviderKind: Int] = [:]
 
     /// Reads every stored key into memory. May show a one-time Keychain prompt
     /// (e.g. after the app's signature changed); never call it from the hot key.
@@ -150,12 +153,30 @@ public final class AppSettings {
         guard !isLoadingKeys else { return }
         isLoadingKeys = true
         defer { isLoadingKeys = false }
+        // Settings stays usable while the read is suspended (it can wait on a
+        // Keychain prompt), so a key saved or removed meanwhile must win over
+        // what this read returns.
+        let writesBefore = keyWrites
         let loaded = await Self.readKeys(from: keychain)
-        keyCache = loaded
+        let unchanged = ProviderKind.allCases.filter {
+            $0.usesAPIKey && keyWrites[$0, default: 0] == writesBefore[$0, default: 0]
+        }
+        for kind in unchanged {
+            keyCache[kind] = loaded[kind]
+        }
         keyRevision += 1
-        if defaults.integer(forKey: Self.keychainGenerationKey) < Self.keychainItemGeneration,
-           await Self.reissue(loaded, keychain: keychain) {
-            defaults.set(Self.keychainItemGeneration, forKey: Self.keychainGenerationKey)
+
+        // One-time re-creation under the current signature. Runs on the main
+        // actor with no suspension, so no Save/Remove can interleave, and only
+        // for providers the user didn't change during the read.
+        if defaults.integer(forKey: Self.keychainGenerationKey) < Self.keychainItemGeneration {
+            var allOK = true
+            for kind in unchanged {
+                guard let value = loaded[kind] else { continue }
+                do { try keychain.save(value, account: kind.keychainAccount) }
+                catch { allOK = false }
+            }
+            if allOK { defaults.set(Self.keychainItemGeneration, forKey: Self.keychainGenerationKey) }
         }
     }
 
@@ -163,21 +184,6 @@ public final class AppSettings {
     /// under the new signature.
     nonisolated static let keychainItemGeneration = 2
     nonisolated static let keychainGenerationKey = "keychainItemGeneration"
-
-    /// One-time repair: re-creates each stored item from this build so its
-    /// access list trusts the current signature (an item created by an older,
-    /// differently signed build prompts for the password on every read).
-    @concurrent
-    nonisolated private static func reissue(
-        _ keys: [ProviderKind: String], keychain: KeychainStore
-    ) async -> Bool {
-        var allOK = true
-        for (kind, value) in keys {
-            do { try keychain.save(value, account: kind.keychainAccount) }
-            catch { allOK = false }
-        }
-        return allOK
-    }
 
     @concurrent
     nonisolated private static func readKeys(from keychain: KeychainStore) async -> [ProviderKind: String] {
@@ -206,6 +212,7 @@ public final class AppSettings {
 
     public func setAPIKey(_ key: String, for provider: ProviderKind) throws {
         try keychain.save(key, account: provider.keychainAccount)
+        keyWrites[provider, default: 0] += 1
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         keyCache[provider] = trimmed.isEmpty ? nil : trimmed
         keyRevision += 1
@@ -213,6 +220,7 @@ public final class AppSettings {
 
     public func removeAPIKey(for provider: ProviderKind) throws {
         try keychain.delete(account: provider.keychainAccount)
+        keyWrites[provider, default: 0] += 1
         keyCache[provider] = nil
         keyRevision += 1
     }

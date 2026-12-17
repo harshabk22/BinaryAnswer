@@ -76,4 +76,36 @@ struct AppSettingsKeyTests {
         #expect(relaunched.lastAnswer == nil)
         #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)" == "B" })
     }
+
+    /// A save made while a load is suspended must not be overwritten by the
+    /// load's older result (in memory or on disk).
+    @Test func saveDuringLoadWins() async throws {
+        let (settings, keychain, defaults, suite) = makeSettings()
+        defer { cleanUp(keychain, defaults, suite) }
+        settings.provider = .gemini
+        try settings.setAPIKey("old-key", for: .gemini)
+
+        let load = Task { await settings.loadAPIKeys() }
+        await Task.yield()                       // load is now reading
+        try settings.setAPIKey("new-key", for: .gemini)
+        await load.value
+
+        #expect((try settings.makeProvider() as? GeminiProvider)?.apiKey == "new-key")
+        #expect(keychain.read(account: ProviderKind.gemini.keychainAccount) == "new-key")
+    }
+
+    @Test func removeDuringLoadStaysRemoved() async throws {
+        let (settings, keychain, defaults, suite) = makeSettings()
+        defer { cleanUp(keychain, defaults, suite) }
+        settings.provider = .gemini
+        try settings.setAPIKey("old-key", for: .gemini)
+
+        let load = Task { await settings.loadAPIKeys() }
+        await Task.yield()
+        try settings.removeAPIKey(for: .gemini)
+        await load.value
+
+        #expect(!settings.isAPIKeyReady(for: .gemini))
+        #expect(keychain.read(account: ProviderKind.gemini.keychainAccount) == nil)
+    }
 }

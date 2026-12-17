@@ -8,6 +8,10 @@ import os
 final class CapturePipeline {
     private nonisolated static let log = Logger(subsystem: "com.notchanswer.NotchAnswer", category: "pipeline")
     /// Safety net so a hung request never leaves dots on screen.
+    /// Hard limit for capture + OCR + model, retries included. Past it the
+    /// request is cancelled and the pill shows `! TIME`.
+    private static let requestDeadline: Duration = .seconds(25)
+    /// Backstop only: the deadline above always resolves the pill first.
     private static let workingTimeout: TimeInterval = 30
     private static let errorDisplaySeconds: TimeInterval = 2
 
@@ -23,10 +27,13 @@ final class CapturePipeline {
         self.hud = hud
     }
 
-    func cancel() {
+    /// - Parameter hideHUD: also clear the pill (pausing): a cancelled task
+    ///   exits silently, so its dots would otherwise linger until timeout.
+    func cancel(hideHUD: Bool = false) {
         currentTask?.cancel()
         currentTask = nil
         generation &+= 1
+        if hideHUD { hud.hide() }
     }
 
     func trigger() {
@@ -67,18 +74,23 @@ final class CapturePipeline {
             let outcome: HUDState
             do {
                 let provider = try providerResult.get()
-                let payload = try await Self.capturePayload(
-                    using: capture, request: request, useVisualCues: useVisualCues
-                ) { [weak self] in
+                let onCaptured: @MainActor @Sendable () -> Void = { [weak self] in
                     // Two white dots: captured, now reading + answering.
                     guard let self, token == self.generation else { return }
                     self.hud.show(.working, autoHideAfter: Self.workingTimeout)
                 }
-                try Task.checkCancellation()
-                let askStarted = ContinuousClock.now
-                let result = try await provider.answer(for: payload)
-                try Task.checkCancellation()
-                Self.log.notice("answer provider=\(providerName, privacy: .public) model=\(Self.ms(ContinuousClock.now - askStarted), privacy: .public)ms total=\(Self.ms(ContinuousClock.now - started), privacy: .public)ms confidence=\(result.confidence.rawValue, privacy: .public) answer=\(result.answer, privacy: .private)")
+                let result = try await Deadline.run(within: Self.requestDeadline) {
+                    let payload = try await Self.capturePayload(
+                        using: capture, request: request, useVisualCues: useVisualCues,
+                        onCaptured: onCaptured
+                    )
+                    try Task.checkCancellation()
+                    let askStarted = ContinuousClock.now
+                    let result = try await provider.answer(for: payload)
+                    try Task.checkCancellation()
+                    Self.log.notice("answer provider=\(providerName, privacy: .public) model=\(Self.ms(ContinuousClock.now - askStarted), privacy: .public)ms total=\(Self.ms(ContinuousClock.now - started), privacy: .public)ms confidence=\(result.confidence.rawValue, privacy: .public) answer=\(result.answer, privacy: .private)")
+                    return result
+                }
                 outcome = .answer(result.answer, result.confidence)
             } catch {
                 if Task.isCancelled || Self.isCancellation(error) { return }
@@ -157,6 +169,7 @@ final class CapturePipeline {
             default: return status >= 500 ? "SRV" : "API"
             }
         case ProviderError.emptyResponse, ProviderError.unparseable: return "???"
+        case is Deadline.TimedOut: return "TIME"
         case is URLError: return "NET"
         default: return "ERR"
         }

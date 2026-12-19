@@ -44,7 +44,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private var settingsWindow: NSWindow?
 
     init(settings: AppSettings, actions: SettingsActions) {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.autosaveName = "NotchAnswerStatusItem"
         makeContent = {
             NSHostingController(
@@ -61,17 +61,51 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         if let button = statusItem.button {
             button.target = self
             button.action = #selector(togglePopover(_:))
-            button.toolTip = "NotchAnswer"
+            button.toolTip = "Binary"
         }
         refreshIcon(active: settings.isActive)
     }
 
     func refreshIcon(active: Bool) {
-        let name = active ? "text.viewfinder" : "eye.slash"
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "NotchAnswer")
-        image?.isTemplate = true
+        let image = Self.makeBinaryMenuIcon()
+        image.isTemplate = true
+        image.accessibilityDescription = "Binary"
         statusItem.button?.image = image
         statusItem.button?.appearsDisabled = !active
+    }
+
+    /// Minimal template "0/1" symbol rendered as vector strokes for the menu bar.
+    private static func makeBinaryMenuIcon() -> NSImage {
+        let size = NSSize(width: 24, height: 16)
+        return NSImage(size: size, flipped: false) { _ in
+            NSColor.black.setStroke()
+            let width: CGFloat = 1.65
+
+            // "0"
+            let zero = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 3.0, width: 6.2, height: 10.0),
+                                    xRadius: 3.1, yRadius: 3.1)
+            zero.lineWidth = width
+            zero.stroke()
+
+            // "/"
+            let slash = NSBezierPath()
+            slash.lineWidth = width
+            slash.lineCapStyle = .round
+            slash.move(to: NSPoint(x: 10.0, y: 2.2))
+            slash.line(to: NSPoint(x: 13.8, y: 13.8))
+            slash.stroke()
+
+            // "1"
+            let one = NSBezierPath()
+            one.lineWidth = width
+            one.lineCapStyle = .round
+            one.lineJoinStyle = .round
+            one.move(to: NSPoint(x: 16.8, y: 10.8))
+            one.line(to: NSPoint(x: 19.6, y: 13.0))
+            one.line(to: NSPoint(x: 19.6, y: 3.0))
+            one.stroke()
+            return true
+        }
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
@@ -96,7 +130,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         if popover.isShown { popover.performClose(nil) }
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: makeContent())
-            window.title = "NotchAnswer Settings"
+            window.title = "Binary Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()

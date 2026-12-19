@@ -58,7 +58,7 @@ public struct KeychainStore: Sendable {
         var insert = baseQuery(account: account)
         insert[kSecValueData as String] = Data(trimmed.utf8)
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
-        insert[kSecAttrLabel as String] = "NotchAnswer API key (\(account))"
+        insert[kSecAttrLabel as String] = "Binary API key (\(account))"
         let status = SecItemAdd(insert as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
     }

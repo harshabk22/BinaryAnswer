@@ -40,7 +40,7 @@ final class SettingsViewState {
         } catch {
             loginItemError = AppLocation.isInApplicationsFolder
                 ? "Couldn't change login item"
-                : "Move NotchAnswer to Applications first"
+                : "Move Binary to Applications first"
         }
         refreshLoginItem()
     }
@@ -93,7 +93,7 @@ struct SettingsPopoverView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("NotchAnswer").font(.callout.weight(.semibold))
+                Text("Binary").font(.callout.weight(.semibold))
                 Text(settings.isActive ? "Press \(settings.hotKey.displayName) to answer" : "Paused")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -102,7 +102,7 @@ struct SettingsPopoverView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .help("Kept in memory only; cleared when NotchAnswer quits")
+                        .help("Kept in memory only; cleared when Binary quits")
                 }
             }
             Spacer()
@@ -176,7 +176,7 @@ struct SettingsPopoverView: View {
                 if stored && !ready {
                     Button("Unlock") { Task { await settings.loadAPIKeys() } }
                         .controlSize(.small)
-                        .help("Allow NotchAnswer to read its key from the Keychain (choose Always Allow)")
+                        .help("Allow Binary to read its key from the Keychain (choose Always Allow)")
                 }
                 if !stored, let link = settings.provider.apiKeyPage {
                     Spacer()
@@ -233,11 +233,11 @@ struct SettingsPopoverView: View {
                     Button("Fix…") { actions.fixScreenAccess() }
                         .help("Clear the old permission record and ask macOS again")
                     Button("Restart") { actions.restart() }
-                        .help("Quit and reopen NotchAnswer so a new permission applies")
+                        .help("Quit and reopen Binary so a new permission applies")
                 }
             }
             if state.hasScreenAccess == false {
-                Text("Click Fix…, turn NotchAnswer on in the list that opens, then click Restart.")
+                Text("Click Fix…, turn Binary on in the list that opens, then click Restart.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -251,7 +251,7 @@ struct SettingsPopoverView: View {
             Spacer()
             Button("Quit") { actions.quit() }
                 .keyboardShortcut("q")
-                .help("Quit NotchAnswer")
+                .help("Quit Binary")
         }
     }
 

@@ -1,5 +1,7 @@
 # NotchAnswer (BinaryAnswer)
 
+> Looking for end-user instructions? See [USER_GUIDE.md](USER_GUIDE.md).
+
 Press a hotkey → the frontmost window is captured **in memory**, OCR'd on-device,
 answered by an LLM, and the answer (`TRUE`, `B`, `YES`, …) appears in a small
 black pill right beside the MacBook camera notch. It never takes focus.
@@ -206,6 +208,7 @@ scripts/                              spm.sh, bundle.sh, make-signing-identity.s
 site/index.html                       static test-build download page
 .github/workflows/ci.yml              macOS unit-test workflow
 LICENSE                               MIT License
+USER_GUIDE.md                         short end-user guide
 ```
 
 ## License

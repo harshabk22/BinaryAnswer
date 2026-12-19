@@ -30,8 +30,8 @@ enum AppLocation {
 
         NSApp.activate()
         let alert = NSAlert()
-        alert.messageText = "Move NotchAnswer to your Applications folder?"
-        alert.informativeText = "NotchAnswer is running from \(isTranslocated ? "a temporary location" : bundleURL.deletingLastPathComponent().path). From Applications, macOS keeps its Screen Recording permission and it can open at login."
+        alert.messageText = "Move Binary to your Applications folder?"
+        alert.informativeText = "Binary is running from \(isTranslocated ? "a temporary location" : bundleURL.deletingLastPathComponent().path). From Applications, macOS keeps its Screen Recording permission and it can open at login."
         alert.addButton(withTitle: "Move to Applications")
         alert.addButton(withTitle: "Not Now")
         guard alert.runModal() == .alertFirstButtonReturn else {
@@ -39,7 +39,7 @@ enum AppLocation {
             return false
         }
 
-        let destination = URL(fileURLWithPath: "/Applications/NotchAnswer.app")
+        let destination = URL(fileURLWithPath: "/Applications/\(bundleURL.lastPathComponent)")
         let fileManager = FileManager.default
         do {
             if fileManager.fileExists(atPath: destination.path) {
@@ -49,8 +49,8 @@ enum AppLocation {
         } catch {
             log.error("move to Applications failed: \(String(describing: error), privacy: .public)")
             let failure = NSAlert()
-            failure.messageText = "Couldn't move NotchAnswer"
-            failure.informativeText = "Drag NotchAnswer.app into Applications in Finder, then open it from there.\n\n\(error.localizedDescription)"
+            failure.messageText = "Couldn't move Binary"
+            failure.informativeText = "Drag \(bundleURL.lastPathComponent) into Applications in Finder, then open it from there.\n\n\(error.localizedDescription)"
             failure.runModal()
             return false
         }

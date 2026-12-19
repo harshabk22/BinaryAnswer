@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0; defaults to Info.plist version)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build universal bundle
+        run: scripts/bundle.sh
+
+      - name: Prepare release assets
+        id: assets
+        run: |
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+            [[ -z "$TAG" ]] && TAG="v$VERSION"
+          fi
+          cp "build/NotchAnswer-$VERSION.dmg" "build/Binary-macOS.dmg"
+          cp "build/NotchAnswer-$VERSION-macOS.zip" "build/Binary-macOS.zip"
+          (cd build && shasum -a 256 Binary-macOS.dmg Binary-macOS.zip > SHA256SUMS.txt)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.assets.outputs.tag }}"
+          VERSION="${{ steps.assets.outputs.version }}"
+          NOTES="Universal macOS build (Apple silicon + Intel, macOS 14+).
+
+          Direct download: \`Binary-macOS.dmg\`
+          One-line install:
+          \`\`\`bash
+          curl -fsSL https://raw.githubusercontent.com/harshabk22/BinaryAnswer/main/scripts/install.sh | bash
+          \`\`\`"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              build/Binary-macOS.dmg \
+              build/Binary-macOS.zip \
+              build/SHA256SUMS.txt \
+              --clobber
+          else
+            gh release create "$TAG" \
+              build/Binary-macOS.dmg \
+              build/Binary-macOS.zip \
+              build/SHA256SUMS.txt \
+              --title "Binary $VERSION ($TAG)" \
+              --notes "$NOTES"
+          fi

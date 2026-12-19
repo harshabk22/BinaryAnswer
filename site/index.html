@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NotchAnswer test build</title>
+<title>Binary for macOS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
@@ -23,10 +23,9 @@ section{padding:56px 0;border-top:1px solid var(--line)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:40px;align-items:center}
 .hero p.lead{font-size:18px;color:#b9bec4;max-width:34em;margin:16px 0 26px}
 .btnrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-button{font:inherit;cursor:pointer;border-radius:999px;min-height:48px;padding:0 24px;border:0}
-button:focus-visible,input:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+button,a.btn{font:inherit;cursor:pointer;border-radius:999px;min-height:48px;padding:0 24px;border:0;display:inline-flex;align-items:center;text-decoration:none}
+button:focus-visible,a.btn:focus-visible,input:focus-visible{outline:3px solid var(--go);outline-offset:3px}
 #dl{background:var(--go);color:var(--go-ink);font-weight:800;font-size:17px}
-#dl:disabled{opacity:.6;cursor:progress}
 .meta{color:#9aa0a7;font-size:14px;margin-top:14px}
 #status{min-height:1.5em;font-size:15px;margin-top:12px;color:#d6dadf}
 #status.ok{color:var(--go)}#status.bad{color:#ff8a7a}
@@ -90,13 +89,12 @@ footer{padding:36px 0 48px;color:var(--mute);font-size:14px;border-top:1px solid
 <header class="hero">
   <div class="wrap">
     <div>
-      <h1>NotchAnswer 1.0 is ready to test</h1>
-      <p class="lead">A menu-bar app for macOS. Press <b>⌥⇧S</b>: it reads the front window on your Mac, asks the model you choose, and shows a short answer right beside the camera notch. Your current app keeps focus.</p>
+      <h1>Binary for macOS</h1>
+      <p class="lead">A minimal <b>0/1</b> menu-bar app for macOS. Press <b>⌥⇧S</b>: it reads the front window in memory, asks your chosen model, and shows a short answer right beside the camera notch. Your current app keeps focus.</p>
       <div class="btnrow">
-        <button id="dl" type="button">Download for macOS</button>
+        <a id="dl" class="btn" href="https://github.com/harshabk22/BinaryAnswer/releases/latest/download/Binary-macOS.dmg">Download for macOS (.dmg)</a>
       </div>
-      <div id="status" role="status" aria-live="polite"></div>
-      <div class="meta">Version 1.0.0 · Universal (Apple silicon + Intel) · macOS 14 Sonoma or later · 956 KB zip</div>
+      <div class="meta">Universal (Apple silicon + Intel) · macOS 14 Sonoma or later · Open source (MIT)</div>
     </div>
     <div>
       <div class="mac" aria-label="Illustration: answer pill beside the MacBook camera notch">
@@ -119,13 +117,13 @@ footer{padding:36px 0 48px;color:var(--mute);font-size:14px;border-top:1px solid
     <div class="wrap">
       <h2>Install in four steps</h2>
       <ol class="steps">
-        <li><b>Unzip and move</b><p>Double-click <code>NotchAnswer-1.0.0-macOS.zip</code>, then drag <code>NotchAnswer.app</code> into Applications. If you open it from Downloads, it offers to move itself.</p></li>
-        <li><b>Open it once</b><p>macOS says it can't verify the app. Click <b>Done</b>, then go to System Settings → Privacy &amp; Security, scroll down and click <b>Open Anyway</b>. (On macOS 15 and later, Control-click → Open no longer skips this.)</p></li>
-        <li><b>Allow Screen Recording</b><p>Click <b>Allow</b> when asked, or turn NotchAnswer on under Privacy &amp; Security → Screen &amp; System Audio Recording, then click <b>Restart</b> in NotchAnswer's Settings.</p></li>
+        <li><b>Download and move</b><p>Open <code>Binary-macOS.dmg</code> and drag the app into <b>Applications</b>.</p></li>
+        <li><b>Open it once</b><p>If macOS says it can't verify the app, click <b>Done</b>, then go to System Settings → Privacy &amp; Security, scroll down and click <b>Open Anyway</b>.</p></li>
+        <li><b>Allow Screen Recording</b><p>Click <b>Allow</b> when asked, or turn Binary on under Privacy &amp; Security → Screen &amp; System Audio Recording, then click <b>Restart</b> in Settings.</p></li>
         <li><b>Add a key</b><p>Settings opens by itself the first time. Pick a provider, click <b>Get a key</b> if you need one, paste it and press <b>Save</b>.</p></li>
       </ol>
-      <div class="note">This test build is self-signed, not notarized by Apple, which is why step 2 is needed. If you prefer Terminal, this removes the download quarantine flag:
-        <pre id="cmd">xattr -dr com.apple.quarantine /Applications/NotchAnswer.app</pre>
+      <div class="note">Prefer a one-line Terminal install (verifies SHA-256, installs into Applications, skips step 2, and opens the app):
+        <pre id="cmd">curl -fsSL https://raw.githubusercontent.com/harshabk22/BinaryAnswer/main/scripts/install.sh | bash</pre>
         <button class="copy" id="copyCmd" type="button">Copy command</button>
       </div>
     </div>
@@ -135,7 +133,7 @@ footer{padding:36px 0 48px;color:var(--mute);font-size:14px;border-top:1px solid
     <div class="wrap two">
       <div>
         <h2>Set it up</h2>
-        <p>Click the viewfinder icon in the menu bar, pick a provider, paste a key and press <b>Save</b>. Keys are stored only in the macOS Keychain. Can't see the icon? A full menu bar can hide it behind the notch: open NotchAnswer again from Applications or Spotlight and Settings appears as a window. Turn on <b>Open at login</b> there to keep it running.</p>
+        <p>Click the <b>0/1</b> icon in the menu bar, pick a provider, paste a key and press <b>Save</b>. Keys are stored only in the macOS Keychain. Can't see the icon? A full menu bar can hide it behind the notch: open the app again from Applications or Spotlight and Settings appears as a window. Turn on <b>Open at login</b> there to keep it running.</p>
         <p>Press <kbd>⌥⇧S</kbd> to answer. <kbd>⌃⌥Space</kbd> and <kbd>⌥⇧A</kbd> are available in Settings. <b>Test HUD</b> runs the pill once, with no capture and no API call.</p>
       </div>
       <div class="scroll">
@@ -171,14 +169,12 @@ footer{padding:36px 0 48px;color:var(--mute);font-size:14px;border-top:1px solid
 
 <footer>
   <div class="wrap">
-    Build of 17 December 2026 · self-signed, hardened runtime · SHA-256 <code class="mono">6b74ad1f7840c2dfe2cc5b0585c433bf301a9cfe9d5a0d52a271f892ebbc3f7d</code>
+    Binary · Universal macOS build (hardened runtime) · <a href="https://github.com/harshabk22/BinaryAnswer">GitHub</a> · <a href="https://github.com/harshabk22/BinaryAnswer/releases/latest/download/SHA256SUMS.txt">SHA-256 checksums</a>
   </div>
 </footer>
 
 <script>
 {
-const FILE = 'NotchAnswer-1.0.0-macOS.zip';
-const URL_ZIP = '../build/NotchAnswer-1.0.0-macOS.zip';
 const $ = id => document.getElementById(id);
 
 const CHECKS = [
@@ -250,19 +246,6 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 $('copyCmd').addEventListener('click', async e => {
   try { await navigator.clipboard.writeText($('cmd').textContent); e.target.textContent = 'Copied'; }
   catch { e.target.textContent = 'Select the text to copy'; }
-});
-
-/* download */
-const status = (msg, cls = '') => { const s = $('status'); s.textContent = msg; s.className = cls; };
-
-$('dl').addEventListener('click', () => {
-  const a = document.createElement('a');
-  a.href = URL_ZIP;
-  a.download = FILE;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  status('Download started. Unzip it and drag NotchAnswer.app into Applications.', 'ok');
 });
 }
 </script>

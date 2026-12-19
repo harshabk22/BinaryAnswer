@@ -2,10 +2,19 @@
 
 **Binary** (`0/1` in your menu bar) answers questions on your screen in a small black pill beside the MacBook notch without taking focus.
 
-## 1. Install
-1. Open the `.dmg` or `.zip` and drag the app into **Applications**.
-2. First launch: if macOS blocks it, click **Done**, then open **System Settings → Privacy & Security → Open Anyway**.
-3. When asked, allow **Screen Recording**, then click **Restart** in Settings.
+## 1. Install (macOS 14+, Apple silicon & Intel)
+
+**Option A — Direct download (2 clicks):**
+1. [**Download Binary-macOS.dmg**](https://github.com/harshabk22/BinaryAnswer/releases/latest/download/Binary-macOS.dmg)
+2. Open the DMG and drag the app into **Applications**.
+3. First launch: if macOS blocks it, click **Done**, then open **System Settings → Privacy & Security → Open Anyway**.
+
+**Option B — One-line Terminal install** *(skips the macOS warning)*:
+```bash
+curl -fsSL https://raw.githubusercontent.com/harshabk22/BinaryAnswer/main/scripts/install.sh | bash
+```
+
+Then allow **Screen Recording** when prompted, and click **Restart** in Settings.
 
 ## 2. Set up
 - Settings opens automatically on first run (or click the **`0/1`** menu-bar icon).

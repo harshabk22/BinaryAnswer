@@ -1,10 +1,19 @@
-# NotchAnswer (BinaryAnswer)
+# Binary (BinaryAnswer)
 
-> Looking for end-user instructions? See [USER_GUIDE.md](USER_GUIDE.md).
+> New here? Read the 1-minute [USER_GUIDE.md](USER_GUIDE.md).
 
 Press a hotkey → the frontmost window is captured **in memory**, OCR'd on-device,
 answered by an LLM, and the answer (`TRUE`, `B`, `YES`, …) appears in a small
 black pill right beside the MacBook camera notch. It never takes focus.
+
+## Download & Install (macOS 14+, Apple silicon & Intel)
+
+- **Direct download (2 clicks):** [**Download Binary-macOS.dmg**](https://github.com/harshabk22/BinaryAnswer/releases/latest/download/Binary-macOS.dmg) — open the DMG and drag the app into **Applications**.
+- **One-line Terminal install** *(verifies SHA-256, installs to `/Applications`, skips Gatekeeper warning, and launches)*:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/harshabk22/BinaryAnswer/main/scripts/install.sh | bash
+```
 
 ```
 Carbon hotkey ─► ScreenCaptureKit (in-memory CGImage) ─► Vision OCR
@@ -204,9 +213,10 @@ Sources/NotchAnswer/                  AppKit/SwiftUI shell
   Core/      AppLocation, CapturePipeline, SelfTest
   UI/        NotchHUDPanel, NotchHUDController, NotchHUDView, MenuBarController, SettingsPopoverView
 Tests/NotchAnswerCoreTests/           routing, JSON decoding, geometry, providers, keychain, retries, deadline, real Vision OCR
-scripts/                              spm.sh, bundle.sh, make-signing-identity.sh, make-icon.sh, make-icon.swift, notarize.sh
-site/index.html                       static test-build download page
+scripts/                              spm.sh, bundle.sh, install.sh, make-signing-identity.sh, make-icon.sh, make-icon.swift, notarize.sh
+site/index.html                       static download page
 .github/workflows/ci.yml              macOS unit-test workflow
+.github/workflows/release.yml         macOS universal release workflow
 LICENSE                               MIT License
 USER_GUIDE.md                         short end-user guide
 ```

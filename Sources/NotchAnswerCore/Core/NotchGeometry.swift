@@ -40,7 +40,7 @@ public enum NotchGeometry {
                 width: width,
                 height: pillHeight
             )
-            return Layout(frame: frame.integral(keepingSize: true), pillHeight: pillHeight, anchor: .besideNotch)
+            return Layout(frame: frame.roundedOrigin(), pillHeight: pillHeight, anchor: .besideNotch)
         }
 
         let pillHeight = fallbackPillHeight
@@ -50,7 +50,7 @@ public enum NotchGeometry {
             width: panelWidth,
             height: pillHeight
         )
-        return Layout(frame: frame.integral(keepingSize: true), pillHeight: pillHeight, anchor: .topCenter)
+        return Layout(frame: frame.roundedOrigin(), pillHeight: pillHeight, anchor: .topCenter)
     }
 
     /// The auxiliary areas are documented in screen coordinates; guard against
@@ -64,7 +64,7 @@ public enum NotchGeometry {
 
 private extension CGRect {
     /// Rounds the origin to whole points without changing the size.
-    func integral(keepingSize: Bool) -> CGRect {
+    func roundedOrigin() -> CGRect {
         CGRect(x: origin.x.rounded(), y: origin.y.rounded(), width: width, height: height)
     }
 }

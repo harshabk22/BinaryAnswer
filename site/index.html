@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotchAnswer test build</title>
-<meta name="claude:search" content="Download page for the NotchAnswer 1.0 macOS test build, a menu-bar app that shows a short answer in a small black pill beside the MacBook camera notch. Visitors download the zip, follow four install steps and tick off a testing checklist. Dark hero with a drawn MacBook notch, white sections below; like an app release or beta download page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
@@ -179,8 +178,7 @@ footer{padding:36px 0 48px;color:var(--mute);font-size:14px;border-top:1px solid
 <script>
 {
 const FILE = 'NotchAnswer-1.0.0-macOS.zip';
-const URL_ZIP = '/_blob/7c4d141e47eb8462d374d29f2ed40bc3';
-const SHA = '6b74ad1f7840c2dfe2cc5b0585c433bf301a9cfe9d5a0d52a271f892ebbc3f7d';
+const URL_ZIP = '../build/NotchAnswer-1.0.0-macOS.zip';
 const $ = id => document.getElementById(id);
 
 const CHECKS = [
@@ -198,19 +196,23 @@ const CODES = [
   ['l', 'NO', 'Answer, low confidence'],
   ['', '! REC', 'Screen Recording not allowed'],
   ['', '! KEY', 'API key missing or rejected'],
+  ['', '! HK', 'Global hotkey registration failed'],
   ['', '! RATE', 'Provider rate limit hit'],
   ['', '! NET', 'No network connection'],
+  ['', '! TIME', 'No answer within 25 s (cancelled)'],
   ['', '! API', 'Provider returned an error (SRV: server side)'],
   ['', '! ???', 'Reply could not be read'],
   ['', '! URL', 'Endpoint address is invalid'],
+  ['', '! WIN', 'Nothing to capture'],
+  ['', '! IMG', 'Image encoding failed'],
+  ['', '! ERR', 'Unexpected error'],
 ];
 
 $('codes').innerHTML = CODES.map(([c, t, d]) =>
   `<div class="code"><span class="chip ${c}">${t}</span><span>${d}</span></div>`).join('');
 
-/* checklist: own state, kept across page updates and visits */
+/* checklist: saved in localStorage */
 let ticks = {};
-const hot = window.claude?.hot;
 const KEY = 'notchanswer-checks-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ticks)); } catch {} };
@@ -230,9 +232,8 @@ $('checks').addEventListener('change', e => {
   ticks[k] = e.target.checked; save(); count();
 });
 $('reset').addEventListener('click', () => { ticks = {}; save(); render(); });
-hot?.snapshot?.(() => ({ ticks }));
-const start = d => { ticks = d?.ticks ?? load(); render(); };
-hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+ticks = load();
+render();
 
 /* pill demo */
 const pill = $('pill'), answers = ['TRUE', 'B', 'YES', 'FALSE'];
@@ -253,36 +254,15 @@ $('copyCmd').addEventListener('click', async e => {
 
 /* download */
 const status = (msg, cls = '') => { const s = $('status'); s.textContent = msg; s.className = cls; };
-const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-let blob = null;
 
-$('dl').addEventListener('click', async () => {
-  const btn = $('dl');
-  btn.disabled = true;
-  try {
-    const dl = await window.claude?.use?.('downloads');
-    if (!dl) { status('Downloading is not available in this view. Open this page on claude.ai in a browser on your Mac.', 'bad'); return; }
-    if (!blob) {
-      status('Fetching the zip…');
-      const res = await fetch(URL_ZIP);
-      if (!res.ok) throw new Error('fetch ' + res.status);
-      const b = await res.blob();
-      const digest = hex(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
-      if (digest !== SHA) { status('The file did not match its checksum. Reload the page and try again.', 'bad'); return; }
-      blob = b;
-    }
-    status('Checksum verified. Confirm the save…');
-    await dl.save({ filename: FILE, data: blob });
-    status('Saved. Next: unzip it and drag NotchAnswer.app into Applications.', 'ok');
-  } catch (err) {
-    const code = err?.code;
-    if (code === 'declined') status('Save cancelled. Press the button again when ready.');
-    else if (code === 'rate_limited') status('A save prompt is already open. Finish it first.');
-    else if (code === 'host_unavailable') status('This app cannot save files. Open the page in a browser on your Mac.', 'bad');
-    else status('Could not save the file here. Open this page on claude.ai in a browser on your Mac.', 'bad');
-  } finally {
-    btn.disabled = false;
-  }
+$('dl').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL_ZIP;
+  a.download = FILE;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  status('Download started. Unzip it and drag NotchAnswer.app into Applications.', 'ok');
 });
 }
 </script>

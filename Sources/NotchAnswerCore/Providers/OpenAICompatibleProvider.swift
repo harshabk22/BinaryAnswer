@@ -47,11 +47,6 @@ public struct OpenAICompatibleProvider: AnswerProvider {
 
     // MARK: Request building (unit-tested)
 
-    static func isLocal(_ url: URL) -> Bool {
-        guard let host = url.host?.lowercased() else { return false }
-        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host.hasSuffix(".local")
-    }
-
     static func isOpenAICloud(_ url: URL) -> Bool {
         url.host?.lowercased() == "api.openai.com"
     }

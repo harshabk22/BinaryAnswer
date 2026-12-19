@@ -3,8 +3,8 @@ import CoreText
 import NotchAnswerCore
 
 /// `NotchAnswer --self-test`: runs on-device OCR + the configured provider on
-/// two rendered questions (one text-routed, one image-routed), prints a line
-/// per case and exits 0 when both succeed. No screen capture, no UI.
+/// three rendered questions, prints a line per case and exits 0 when all
+/// succeed. No screen capture, no UI.
 enum SelfTest {
     private static let cases: [(name: String, text: String, size: CGSize)] = [
         ("text", "Is the Pacific Ocean the largest ocean on Earth? True or False", CGSize(width: 1400, height: 140)),

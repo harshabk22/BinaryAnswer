@@ -7,7 +7,6 @@ import os
 @MainActor
 final class CapturePipeline {
     private nonisolated static let log = Logger(subsystem: "com.notchanswer.NotchAnswer", category: "pipeline")
-    /// Safety net so a hung request never leaves dots on screen.
     /// Hard limit for capture + OCR + model, retries included. Past it the
     /// request is cancelled and the pill shows `! TIME`.
     private static let requestDeadline: Duration = .seconds(25)

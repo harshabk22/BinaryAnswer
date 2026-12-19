@@ -126,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Self.log.notice("hot key \(self.settings.hotKey.displayName, privacy: .public) registered")
             } catch {
                 Self.log.error("hot key registration failed: \(String(describing: error), privacy: .public)")
-                hud.show(.error("KEY"), autoHideAfter: 2)
+                hud.show(.error("HK"), autoHideAfter: 2)
             }
         } else {
             hotKeys.disable()
